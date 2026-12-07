@@ -718,6 +718,12 @@ private:
         m_readerDataPointer = data;
     }
 
+    void setFunctionStackSizeError()
+    {
+        // FIXME too many stack usage. we could not support this(yet)
+        m_walrusParseError = std::string("Function stack usage is larger then supported maxium (65535 bytes).");
+    }
+
     size_t pushVMStack(Walrus::Value::Type type)
     {
         auto pos = m_functionStackSizeSoFar;
@@ -733,6 +739,11 @@ private:
 
         m_vmStack.push_back(VMStackInfo(*this, type, pos, m_functionStackSizeSoFar, localIndex));
         size_t allocSize = Walrus::valueStackAllocatedSize(type);
+
+        // The preprocess pass is not checked because the locals do not have their final positions there.
+        if (UNLIKELY(!m_preprocessData.m_inPreprocess && m_functionStackSizeSoFar + allocSize > std::numeric_limits<Walrus::ByteCodeStackOffset>::max())) {
+            setFunctionStackSizeError();
+        }
 
         m_functionStackSizeSoFar += allocSize;
         m_currentFunction->m_requiredStackSize = std::max(
@@ -800,7 +811,9 @@ private:
             m_localInfo.push_back(LocalInfo(param[i], pos));
             pos += Walrus::valueStackAllocatedSize(m_localInfo[i].m_valueType);
         }
-        m_initialFunctionStackSize = m_functionStackSizeSoFar = m_currentFunctionType->paramStackSize();
+        // Beware of the order: m_functionStackSizeSoFar has 16 bits only.
+        m_initialFunctionStackSize = m_currentFunctionType->paramStackSize();
+        m_functionStackSizeSoFar = m_initialFunctionStackSize;
         m_currentFunction->m_requiredStackSize = std::max(
             m_currentFunction->m_requiredStackSize, m_functionStackSizeSoFar);
     }
@@ -3617,9 +3630,8 @@ public:
 
     virtual void EndFunctionBody(Index index) override
     {
-        // FIXME too many stack usage. we could not support this(yet)
         if (m_initialFunctionStackSize > std::numeric_limits<Walrus::ByteCodeStackOffset>::max()) {
-            m_walrusParseError = std::string("Function stack usage is larger then supported maxium (65535 bytes).");
+            setFunctionStackSizeError();
             return;
         }
 
