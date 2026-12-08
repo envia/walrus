@@ -200,8 +200,7 @@ Instance* Module::instantiate(ExecutionState& state, const ExternVector& imports
         }
         case ImportType::Table: {
             if (UNLIKELY(imports[i]->kind() != Object::TableKind
-                         || !imports[i]->asTable()->type().isSubType(m_imports[i]->tableType()->type())
-                         || !m_imports[i]->tableType()->type().isSubType(imports[i]->asTable()->type())
+                         || !imports[i]->asTable()->type().matchesExactly(m_imports[i]->tableType()->type())
                          || m_imports[i]->tableType()->initialSize() > imports[i]->asTable()->size()
                          || m_imports[i]->tableType()->maximumSize() < imports[i]->asTable()->maximumSize()
                          || m_imports[i]->tableType()->is64() != imports[i]->asTable()->is64())) {

@@ -97,6 +97,13 @@ public:
         return type() == Value::DefinedRef || type() == Value::NullDefinedRef;
     }
 
+    bool matchesExactly(const Type& other) const
+    {
+        // A concrete type needs a canonical identity to match another type.
+        return m_type == other.m_type
+            && (!isConcreteType() || (m_ref && m_ref == other.m_ref));
+    }
+
     bool isSubType(const Type& expected) const;
 
 private:

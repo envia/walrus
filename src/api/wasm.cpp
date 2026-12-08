@@ -589,8 +589,8 @@ static bool CheckWalrusRefType(const Type& type, const wasm_ref_t* ref)
     if (!ref->isI31()) {
         const Object* obj = ref->obj;
 
-        if (type == Value::DefinedRef || type == Value::NullDefinedRef) {
-            return type.ref()->isSubTypeOf(obj->objectTypeInfo());
+        if (type.isConcreteType()) {
+            return type.ref() && type.ref()->isSubTypeOf(obj->objectTypeInfo());
         }
 
         Object::Kind kind = obj->kind();
@@ -1384,11 +1384,13 @@ static const size_t OTHER_EXTERN_REF_TAG = 1;
 own wasm_table_t* wasm_table_new(
     wasm_store_t* store, const wasm_tabletype_t* tt, wasm_ref_t* init)
 {
+    // A reflected C API element type carries the kind but no canonical type.
+    const Type elementType(tt->valtype.type, nullptr);
     Table* table = nullptr;
     if (UNLIKELY((size_t)init & OTHER_EXTERN_REF_TAG)) {
-        table = Table::createTable(store->get(), tt->valtype.type, tt->limits.min, tt->limits.max, false, reinterpret_cast<Object*>(init));
+        table = Table::createTable(store->get(), elementType, tt->limits.min, tt->limits.max, false, reinterpret_cast<Object*>(init));
     } else {
-        table = Table::createTable(store->get(), tt->valtype.type, tt->limits.min, tt->limits.max, false, init ? const_cast<Object*>(init->get()) : nullptr);
+        table = Table::createTable(store->get(), elementType, tt->limits.min, tt->limits.max, false, init ? const_cast<Object*>(init->get()) : nullptr);
     }
 
     return new wasm_table_t(table, tt->clone());
