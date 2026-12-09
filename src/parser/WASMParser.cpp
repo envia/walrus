@@ -812,7 +812,9 @@ private:
             m_localInfo.push_back(LocalInfo(param[i], pos));
             pos += Walrus::valueStackAllocatedSize(m_localInfo[i].m_valueType);
         }
-        // Keep the full size here: m_functionStackSizeSoFar has 16 bits only.
+        // Do not chain these assignments: m_functionStackSizeSoFar has
+        // 16 bits, and m_initialFunctionStackSize would get the truncated
+        // value through it.
         m_initialFunctionStackSize = m_currentFunctionType->paramStackSize();
         m_functionStackSizeSoFar = m_initialFunctionStackSize;
         m_currentFunction->m_requiredStackSize = std::max(
