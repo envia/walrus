@@ -740,8 +740,7 @@ private:
         m_vmStack.push_back(VMStackInfo(*this, type, pos, m_functionStackSizeSoFar, localIndex));
         size_t allocSize = Walrus::valueStackAllocatedSize(type);
 
-        // The preprocess pass is not checked because the locals do not
-        // have their final positions there.
+	// Checked in the second pass only: the locals do not have their final positions in the first one.
         if (UNLIKELY(!m_preprocessData.m_inPreprocess && m_functionStackSizeSoFar + allocSize > std::numeric_limits<Walrus::ByteCodeStackOffset>::max())) {
             setFunctionStackSizeError();
         }
