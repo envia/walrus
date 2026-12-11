@@ -633,7 +633,7 @@ private:
     Walrus::FunctionType* m_currentFunctionType;
     Walrus::Vector<uint8_t, std::allocator<uint8_t>> m_currentByteCode;
     uint32_t m_initialFunctionStackSize;
-    uint16_t m_functionStackSizeSoFar;
+    uint32_t m_functionStackSizeSoFar;
     Index m_recursiveTypeStart;
     Index m_recursiveTypeEnd;
 
@@ -814,6 +814,11 @@ private:
 
     void endFunction()
     {
+        // FIXME too many stack usage. we could not support this(yet)
+        if (m_currentFunction->m_requiredStackSize > std::numeric_limits<Walrus::ByteCodeStackOffset>::max()) {
+            m_walrusParseError = std::string("Function stack usage is larger then supported maxium (65535 bytes).");
+        }
+
         // Copy the final byte code.
         m_currentFunction->m_byteCode.reserve(m_currentByteCode.size());
         memcpy(m_currentFunction->m_byteCode.data(), m_currentByteCode.data(), m_currentByteCode.size());
@@ -1511,7 +1516,8 @@ public:
 #endif
 
         m_functionStackSizeSoFar = m_initialFunctionStackSize;
-        m_currentFunction->m_requiredStackSize = std::max(m_currentFunction->m_requiredStackSize, m_functionStackSizeSoFar);
+        // The sizes of the preprocess pass are not kept because the locals do not have their final positions there.
+        m_currentFunction->m_requiredStackSize = std::max(m_functionStackSizeSoFar, static_cast<uint32_t>(m_currentFunctionType->resultStackSize()));
 
         // Explicit init local variable if needs
         for (size_t i = m_currentFunctionType->param().size(); i < m_localInfo.size(); i++) {
@@ -3617,12 +3623,6 @@ public:
 
     virtual void EndFunctionBody(Index index) override
     {
-        // FIXME too many stack usage. we could not support this(yet)
-        if (m_initialFunctionStackSize > std::numeric_limits<Walrus::ByteCodeStackOffset>::max()) {
-            m_walrusParseError = std::string("Function stack usage is larger then supported maxium (65535 bytes).");
-            return;
-        }
-
         m_lastI32EqzPos = s_noI32Eqz;
 #if !defined(NDEBUG)
         if (getenv("DUMP_BYTECODE") && strlen(getenv("DUMP_BYTECODE"))) {
