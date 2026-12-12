@@ -254,14 +254,19 @@ Instance* Module::instantiate(ExecutionState& state, const ExternVector& imports
                 void* initValue;
             } data = { instance, this, tableType->function(), nullptr };
             Walrus::Trap trap;
-            trap.run([](Walrus::ExecutionState& state, void* d) {
+            auto trapResult = trap.run([](Walrus::ExecutionState& state, void* d) {
                 RunData* data = reinterpret_cast<RunData*>(d);
                 DefinedFunction fakeFunction(data->instance, data->mf);
                 Value result;
                 fakeFunction.call(state, nullptr, &result);
                 data->initValue = result.asReference();
             },
-                     &data);
+                                       &data);
+
+            if (trapResult.exception) {
+                Trap::throwException(trapResult.exception);
+            }
+
             initValue = data.initValue;
         }
 
@@ -300,14 +305,18 @@ Instance* Module::instantiate(ExecutionState& state, const ExternVector& imports
                 size_t index;
             } data = { instance, this, globalType->function(), globIndex };
             Walrus::Trap trap;
-            trap.run([](Walrus::ExecutionState& state, void* d) {
+            auto trapResult = trap.run([](Walrus::ExecutionState& state, void* d) {
                 RunData* data = reinterpret_cast<RunData*>(d);
                 DefinedFunction fakeFunction(data->instance, data->mf);
                 Value result;
                 fakeFunction.call(state, nullptr, &result);
                 data->instance->m_globals[data->index]->setValue(result);
             },
-                     &data);
+                                       &data);
+
+            if (trapResult.exception) {
+                Trap::throwException(trapResult.exception);
+            }
         }
 
         globIndex++;
@@ -328,14 +337,20 @@ Instance* Module::instantiate(ExecutionState& state, const ExternVector& imports
                 void* ref;
             } data = { instance, exprs[j], nullptr };
             Walrus::Trap trap;
-            trap.run([](Walrus::ExecutionState& state, void* d) {
+            auto trapResult = trap.run([](Walrus::ExecutionState& state, void* d) {
                 RunData* data = reinterpret_cast<RunData*>(d);
                 DefinedFunction fakeFunction(data->instance, data->exprFunc);
                 Value func;
                 fakeFunction.call(state, nullptr, &func);
                 data->ref = func.asReference();
             },
-                     &data);
+                                       &data);
+
+            if (trapResult.exception) {
+                // Functions already stored in imported tables can still use this unfinished segment.
+                instance->m_elementSegments[i].drop();
+                Trap::throwException(trapResult.exception);
+            }
 
             result[j] = data.ref;
         }
@@ -351,14 +366,18 @@ Instance* Module::instantiate(ExecutionState& state, const ExternVector& imports
                     uint64_t& offset;
                 } data = { instance, elem->offsetFunction(), table->is64(), offset };
                 Walrus::Trap trap;
-                trap.run([](Walrus::ExecutionState& state, void* d) {
+                auto trapResult = trap.run([](Walrus::ExecutionState& state, void* d) {
                     RunData* data = reinterpret_cast<RunData*>(d);
                     DefinedFunction fakeFunction(data->instance, data->offsetFunc);
                     Value offset;
                     fakeFunction.call(state, nullptr, &offset);
                     data->offset = data->is64 ? offset.asI64() : offset.asI32();
                 },
-                         &data);
+                                           &data);
+
+                if (trapResult.exception) {
+                    Trap::throwException(trapResult.exception);
+                }
             }
 
             if (UNLIKELY(elem->tableIndex() >= numberOfTableTypes())) {
