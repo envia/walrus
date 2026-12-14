@@ -428,6 +428,7 @@ InstructionListItem* JITCompiler::insertStackOp(InstructionListItem* prev, Varia
 void JITCompiler::insertStackLoadList(InstructionListItem* prev, size_t variableListStart, size_t variableListSize)
 {
     size_t end = variableListStart + variableListSize;
+    Label* handler = InstructionListItem::asLabelOrNull(prev);
     bool inserted = false;
 
     // The loaded values must be consumed.
@@ -442,6 +443,19 @@ void JITCompiler::insertStackLoadList(InstructionListItem* prev, size_t variable
             prev = insertStackOp(prev, variable, ref);
             inserted = true;
         }
+    }
+
+    if (inserted && handler != nullptr && !handler->branches().empty()) {
+        // Branches to the handler must not run the loads.
+        Label* label = new Label();
+
+        label->m_id = prev->m_next->m_id;
+        label->m_tryBlock = handler->m_tryBlock;
+        label->merge(handler);
+        handler->m_branches.clear();
+
+        label->m_next = prev->m_next;
+        prev->m_next = label;
     }
 
     if (inserted && prev->next()->isLabel()) {
