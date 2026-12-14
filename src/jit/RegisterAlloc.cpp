@@ -185,6 +185,10 @@ public:
         uint8_t type = variable->info & Instruction::TypeMask;
         ASSERT(type > 0);
 
+        if (variable->info & VariableList::kIsStackOnly) {
+            return;
+        }
+
         if (type & Instruction::FloatOperandMarker) {
 #if (defined SLJIT_CONFIG_ARM_32 && SLJIT_CONFIG_ARM_32)
             if (type == Instruction::V128Operand) {
@@ -603,7 +607,8 @@ static inline int reuseTemporary(uint8_t type, VariableList::Variable** reusable
 
 bool RegisterFile::reuseResult(uint8_t type, VariableList::Variable** reusableRegs, VariableList::Variable* resultVariable)
 {
-    if (!(type & (Instruction::Src0Allowed | Instruction::Src1Allowed | Instruction::Src2Allowed))) {
+    if (!(type & (Instruction::Src0Allowed | Instruction::Src1Allowed | Instruction::Src2Allowed))
+        || (resultVariable->info & VariableList::kIsStackOnly)) {
         return false;
     }
 
@@ -670,6 +675,18 @@ void JITCompiler::allocateRegisters()
 #endif /* SLJIT_CONFIG_X86_32 */
 
     RegisterFile regs(numberOfscratchRegs, numberOfsavedRegs);
+
+    // A handler that is also a branch target cannot load its payload.
+    for (auto it : m_variableList->catchUpdates) {
+        if (it.handler->branches().empty()) {
+            continue;
+        }
+
+        size_t end = it.variableListStart + it.variableListSize;
+        for (size_t i = it.variableListStart; i < end; i++) {
+            m_variableList->variables[m_variableList->getMergeHead(i)].info |= VariableList::kIsStackOnly;
+        }
+    }
 
     size_t variableListParamCount = m_variableList->paramCount;
     for (size_t i = 0; i < variableListParamCount; i++) {

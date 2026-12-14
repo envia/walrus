@@ -673,6 +673,8 @@ struct VariableList {
     static const uint32_t kDestroysR0R1 = 1 << 5;
     static const uint32_t kIsMerged = 1 << 6;
     static const uint32_t kIsImmediate = 1 << 7;
+    // No register is allocated for the variable.
+    static const uint32_t kIsStackOnly = 1 << 8;
 
     static const uint32_t kConstraints = kIsCallback | kDestroysR0R1;
     static const size_t kRangeMax = ~(VariableRef)0;
