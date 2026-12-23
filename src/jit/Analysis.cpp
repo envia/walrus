@@ -650,6 +650,11 @@ void JITCompiler::buildVariables(uint32_t requiredStackSize)
             }
         }
 
+        if (instr->opcode() == ByteCode::ReturnCallOpcode || instr->opcode() == ByteCode::ReturnCallIndirectOpcode
+            || instr->opcode() == ByteCode::ReturnCallIndirectM64Opcode || instr->opcode() == ByteCode::ReturnCallRefOpcode) {
+            fallThrough = nullptr;
+        }
+
         uint32_t resultCount = instr->resultCount();
 
         if (resultCount == 0) {
@@ -697,13 +702,10 @@ void JITCompiler::buildVariables(uint32_t requiredStackSize)
         case ByteCode::ReturnCallOpcode: {
             ReturnCall* call = reinterpret_cast<ReturnCall*>(instr->byteCode());
             functionType = module()->function(call->index())->functionType();
-            fallThrough = nullptr;
             break;
         }
         case ByteCode::ReturnCallIndirectOpcode:
         case ByteCode::ReturnCallIndirectM64Opcode:
-            fallThrough = nullptr;
-            FALLTHROUGH;
         case ByteCode::CallIndirectOpcode:
         case ByteCode::CallIndirectM64Opcode: {
             CallTable* callTable = reinterpret_cast<CallTable*>(instr->byteCode());
@@ -719,7 +721,6 @@ void JITCompiler::buildVariables(uint32_t requiredStackSize)
             ASSERT(instr->opcode() == ByteCode::ReturnCallRefOpcode);
             ReturnCallRef* callRef = reinterpret_cast<ReturnCallRef*>(instr->byteCode());
             functionType = callRef->functionType();
-            fallThrough = nullptr;
             break;
         }
         }
