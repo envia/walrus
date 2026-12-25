@@ -440,6 +440,9 @@ public:
 private:
     Memory(uint64_t initialSizeInByte, uint64_t maximumSizeInByte, bool isShared, bool is64);
 
+    // Without a declared maximum, the addresses of the memory and of the process are the limit.
+    uint64_t sizeLimitInByte() const;
+
     void throwRangeException(ExecutionState& state, uint32_t offset, uint32_t addend, uint32_t size) const;
 
     inline void checkAccess(ExecutionState& state, uint32_t offset, uint32_t size, uint32_t addend = 0) const
