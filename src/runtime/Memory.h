@@ -440,6 +440,9 @@ public:
 private:
     Memory(uint64_t initialSizeInByte, uint64_t maximumSizeInByte, bool isShared, bool is64);
 
+    // The maximum size, or less if the memory or the process runs out of addresses first.
+    uint64_t sizeLimitInByte() const;
+
     void throwRangeException(ExecutionState& state, uint32_t offset, uint32_t addend, uint32_t size) const;
 
     inline void checkAccess(ExecutionState& state, uint32_t offset, uint32_t size, uint32_t addend = 0) const
