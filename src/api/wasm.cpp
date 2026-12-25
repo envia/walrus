@@ -238,15 +238,17 @@ struct wasm_tabletype_t : wasm_externtype_t {
 };
 
 struct wasm_memorytype_t : wasm_externtype_t {
-    wasm_memorytype_t(const wasm_limits_t& limit)
+    wasm_memorytype_t(const wasm_limits_t& limit, bool is64)
         : wasm_externtype_t(WASM_EXTERN_MEMORY)
         , limits(limit)
+        , is64(is64)
     {
     }
 
     wasm_memorytype_t(const MemoryType* type)
         : wasm_externtype_t(WASM_EXTERN_MEMORY)
         , limits{ toLimit(type->initialSize()), toLimit(type->maximumSize()) }
+        , is64(type->is64())
     {
     }
 
@@ -258,10 +260,17 @@ struct wasm_memorytype_t : wasm_externtype_t {
 
     own wasm_memorytype_t* clone() const
     {
-        return new wasm_memorytype_t(limits);
+        return new wasm_memorytype_t(limits, is64);
+    }
+
+    // wasm_limits_max_default stands for no maximum.
+    uint64_t maximumSizeInByte() const
+    {
+        return is64 && limits.max == wasm_limits_max_default ? Memory::s_maxMemory64 : Memory::pagesToBytes(limits.max);
     }
 
     wasm_limits_t limits;
+    bool is64;
 };
 
 struct wasm_tagtype_t : wasm_externtype_t {
@@ -1098,7 +1107,12 @@ const wasm_limits_t* wasm_tabletype_limits(const wasm_tabletype_t* tt)
 // Memory Types
 own wasm_memorytype_t* wasm_memorytype_new(const wasm_limits_t* limits)
 {
-    return new wasm_memorytype_t(*limits);
+    return new wasm_memorytype_t(*limits, false);
+}
+
+own wasm_memorytype_t* wasm_memorytype_new_64(const wasm_limits_t* limits)
+{
+    return new wasm_memorytype_t(*limits, true);
 }
 
 const wasm_limits_t* wasm_memorytype_limits(const wasm_memorytype_t* mt)
@@ -1573,7 +1587,7 @@ bool wasm_table_grow(wasm_table_t* table, wasm_table_size_t delta, wasm_ref_t* i
 own wasm_memory_t* wasm_memory_new(wasm_store_t* store, const wasm_memorytype_t* mt)
 {
     try {
-        Memory* mem = Memory::createMemory(store->get(), Memory::pagesToBytes(mt->limits.min), Memory::pagesToBytes(mt->limits.max), false, false);
+        Memory* mem = Memory::createMemory(store->get(), Memory::pagesToBytes(mt->limits.min), mt->maximumSizeInByte(), false, mt->is64);
         return new wasm_memory_t(mem, mt->clone());
     } catch (Exception* e) {
         e->releaseRef();
@@ -1584,7 +1598,7 @@ own wasm_memory_t* wasm_memory_new(wasm_store_t* store, const wasm_memorytype_t*
 own wasm_memory_t* wasm_shared_memory_new(wasm_store_t* store, const wasm_memorytype_t* mt)
 {
     try {
-        Memory* mem = Memory::createMemory(store->get(), Memory::pagesToBytes(mt->limits.min), Memory::pagesToBytes(mt->limits.max), true, false);
+        Memory* mem = Memory::createMemory(store->get(), Memory::pagesToBytes(mt->limits.min), mt->maximumSizeInByte(), true, mt->is64);
         return new wasm_memory_t(mem, mt->clone());
     } catch (Exception* e) {
         e->releaseRef();
@@ -1600,6 +1614,11 @@ own wasm_memorytype_t* wasm_memory_type(const wasm_memory_t* mem)
 bool wasm_memory_is_shared(const wasm_memory_t* mem)
 {
     return mem->get()->isShared();
+}
+
+bool wasm_memory_is_64(const wasm_memory_t* mem)
+{
+    return mem->get()->is64();
 }
 
 byte_t* wasm_memory_data(wasm_memory_t* mem)

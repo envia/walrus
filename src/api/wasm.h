@@ -267,6 +267,8 @@ WASM_API_EXTERN const wasm_limits_t* wasm_tabletype_limits(const wasm_tabletype_
 WASM_DECLARE_TYPE(memorytype)
 
 WASM_API_EXTERN own wasm_memorytype_t* wasm_memorytype_new(const wasm_limits_t*);
+// The type of a memory whose addresses have 64 bits.
+WASM_API_EXTERN own wasm_memorytype_t* wasm_memorytype_new_64(const wasm_limits_t*);
 
 WASM_API_EXTERN const wasm_limits_t* wasm_memorytype_limits(const wasm_memorytype_t*);
 
@@ -519,6 +521,7 @@ WASM_API_EXTERN own wasm_memory_t* wasm_shared_memory_new(wasm_store_t*, const w
 
 WASM_API_EXTERN own wasm_memorytype_t* wasm_memory_type(const wasm_memory_t*);
 WASM_API_EXTERN bool wasm_memory_is_shared(const wasm_memory_t*);
+WASM_API_EXTERN bool wasm_memory_is_64(const wasm_memory_t*);
 
 WASM_API_EXTERN byte_t* wasm_memory_data(wasm_memory_t*);
 WASM_API_EXTERN size_t wasm_memory_data_size(const wasm_memory_t*);
