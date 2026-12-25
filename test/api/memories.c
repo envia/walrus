@@ -20,8 +20,8 @@ static wasm_memory_t* new_memory(wasm_store_t* store, uint32_t min, uint32_t max
     return memory;
 }
 
-/* Instantiates (module (import "" "" (memory <flags> 1 <max>))) with the memory. */
-static int links(wasm_store_t* store, wasm_memory_t* memory, unsigned char flags, unsigned char max)
+/* (module (import "" "" (memory <flags> 1 <max>))) */
+static wasm_module_t* new_importer(wasm_store_t* store, unsigned char flags, unsigned char max)
 {
     const unsigned char bytes[] = {
         0, 'a', 's', 'm', 1, 0, 0, 0, 2, (flags & 1) ? 7 : 6, 1, 0, 0, 2, flags, 1, max
@@ -31,7 +31,12 @@ static int links(wasm_store_t* store, wasm_memory_t* memory, unsigned char flags
     wasm_module_t* module = wasm_module_new(store, &binary);
     wasm_byte_vec_delete(&binary);
     check(module != NULL, "module with an imported memory");
+    return module;
+}
 
+static int links(wasm_store_t* store, wasm_memory_t* memory, unsigned char flags, unsigned char max)
+{
+    wasm_module_t* module = new_importer(store, flags, max);
     wasm_extern_t* externs[] = { wasm_memory_as_extern(memory) };
     wasm_extern_vec_t imports = WASM_ARRAY_VEC(externs);
     wasm_trap_t* trap = NULL;
@@ -63,11 +68,25 @@ static void check_maximum(wasm_store_t* store)
     check(!new_memory(store, 65537, wasm_limits_max_default), "65537 pages from the start");
 }
 
+static void check_import_limits(wasm_store_t* store, unsigned char flags, unsigned char max, uint32_t expected_max)
+{
+    wasm_module_t* module = new_importer(store, flags, max);
+    wasm_importtype_vec_t types;
+    wasm_module_imports(module, &types);
+    const wasm_limits_t* limits = wasm_memorytype_limits(wasm_externtype_as_memorytype_const(wasm_importtype_type(types.data[0])));
+    check(limits->min == 1, "minimum of an imported memory");
+    check(limits->max == expected_max, "maximum of an imported memory");
+    wasm_importtype_vec_delete(&types);
+    wasm_module_delete(module);
+}
+
 int main(void)
 {
     wasm_engine_t* engine = wasm_engine_new();
     wasm_store_t* store = wasm_store_new(engine);
     check_maximum(store);
+    check_import_limits(store, 1, 8, 8);
+    check_import_limits(store, 0, 0, wasm_limits_max_default);
     wasm_store_delete(store);
     wasm_engine_delete(engine);
     return 0;
