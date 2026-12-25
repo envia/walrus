@@ -47,7 +47,7 @@ Memory::Memory(uint64_t initialSizeInByte, uint64_t maximumSizeInByte, bool isSh
     , m_isShared(isShared)
     , m_is64(is64)
 {
-    if (UNLIKELY(initialSizeInByte > std::numeric_limits<size_t>::max())) {
+    if (UNLIKELY(initialSizeInByte > sizeLimitInByte())) {
         Trap::throwException("memory allocation failed");
     }
 #if defined(WALRUS_USE_MMAP)
@@ -99,9 +99,16 @@ Memory::~Memory()
 #endif
 }
 
+uint64_t Memory::sizeLimitInByte() const
+{
+    constexpr uint64_t limit64 = std::numeric_limits<size_t>::max();
+    constexpr uint64_t limit32 = limit64 > s_maxMemory32 ? static_cast<uint64_t>(s_maxMemory32) + 1 : limit64;
+    return std::min(m_maximumSizeInByte, m_is64 ? limit64 : limit32);
+}
+
 bool Memory::grow(uint64_t growSizeInByte)
 {
-    const uint64_t maximumSizeInByte = std::min<uint64_t>(m_maximumSizeInByte, std::numeric_limits<size_t>::max());
+    const uint64_t maximumSizeInByte = sizeLimitInByte();
     uint64_t newSizeInByte = growSizeInByte + m_sizeInByte;
     if (newSizeInByte > m_sizeInByte && newSizeInByte <= maximumSizeInByte) {
 #if defined(WALRUS_USE_MMAP)
